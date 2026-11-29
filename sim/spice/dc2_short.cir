@@ -1,0 +1,21 @@
+* DC2: PA7 -> 1k load -> Rs2 470 -> GND. GPIO ON at 10 ms, load shorted at 60 ms
+.include models.inc
+VDD vdd 0 DC 3.3
+VON  ctl 0 PULSE(0 1 10m 1u 1u 1 2)
+VSH  sh  0 PULSE(0 1 60m 1u 1u 1 2)
+SG vdd va ctl 0 SWGPIO
+RL va vb 1k
+SJ va vb sh 0 SWSHORT
+RS2 vb 0 470
+CADC1 va 0 5p
+CADC2 vb 0 5p
+.tran 20u 120m
+.control
+run
+wrdata dc2_short.dat v(va) v(vb)
+meas tran va_on  AVG v(va) from=40m to=55m
+meas tran vb_on  AVG v(vb) from=40m to=55m
+meas tran va_sh  AVG v(va) from=90m to=115m
+meas tran vb_sh  AVG v(vb) from=90m to=115m
+.endc
+.end

@@ -1,0 +1,23 @@
+Using SPARSE 1.3 as Direct Linear Solver
+
+Note: No compatibility mode selected!
+
+
+Circuit: * ac1 front end: mydaq ao0 = 1.65 v + 1.0 vpk 60 hz.
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+
+Initial Transient Solution
+--------------------------
+
+Node                                   Voltage
+----                                   -------
+ao                                        1.65
+pa4                                       1.65
+pb0                                       1.65
+vao#branch                        -5.42101e-20
+
+
+No. of Data Rows : 20008
+Note: Simulation executed from .control section 

@@ -1,0 +1,12 @@
+* AC1 i-path frequency response (10k + 100nF)
+VAO ao 0 DC 1.65 AC 1
+RI ao pb0 10k
+CI pb0 0 100n
+.ac dec 50 1 10k
+.control
+run
+wrdata ac1_bode.dat vdb(pb0) vp(pb0)
+meas ac g60 FIND vm(pb0) AT=60
+meas ac p60 FIND vp(pb0) AT=60
+.endc
+.end

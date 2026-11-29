@@ -1,0 +1,29 @@
+PASS  firmware vs model: DC1 current (mA)                          0.062 % error
+PASS  firmware vs model: DC1 LED voltage (V)                       0.051 % error
+PASS  firmware vs model: DC2 current (mA)                          0.013 % error
+PASS  firmware vs model: DC2 load voltage (V)                      0.005 % error
+PASS  firmware vs model: AC1 Vrms (V, scaled)                      0.004 % error
+PASS  firmware vs model: AC1 Irms (A, scaled)                      0.002 % error
+PASS  firmware vs model: AC1 real power (W)                        0.180 % error
+PASS  firmware vs model: AC1 power factor                          0.178 % error
+PASS  DC1 short trips DC1 only                                     $EVT,14,1300,TRIP,DC1,OVER,6.599,5.000*4D
+PASS  trip delay <= 3 full windows + the partial one (400 ms)      min 257 / mean 305 / max 356 ms
+PASS  AC1 trip amplitude matches theory                            trips from 1.30 Vpk, theory 1.282 Vpk
+PASS  no nuisance trip at 2.89 mA / 3.0 mA limit, noise 0 LSB      ON, 2.889 mA
+PASS  no nuisance trip at 2.89 mA / 3.0 mA limit, noise 2 LSB      ON, 2.890 mA
+PASS  no nuisance trip at 2.89 mA / 3.0 mA limit, noise 5 LSB      ON, 2.890 mA
+PASS  no nuisance trip at 2.89 mA / 3.0 mA limit, noise 10 LSB     ON, 2.891 mA
+PASS  no nuisance trip at 2.89 mA / 3.0 mA limit, noise 20 LSB     ON, 2.891 mA
+PASS  ON is refused while DC1 is latched                           $NAK,24,SET,DC1,ON,FAULT_LATCHED*5D
+PASS  GPIO stays low while latched                                 gpio=0
+PASS  RESET clears the latch to OFF (not ON)                       OFF
+PASS  DC1 returns to normal after RESET                            2.890 mA
+PASS  B1 press switches every channel OFF                          DC1=OFF DC2=OFF
+PASS  a 5 ms contact bounce is ignored                             ON
+PASS  no PING for 3 s raises LINK,LOST                             
+PASS  trip still happens with the link down                        FAULT
+PASS  frame with a wrong checksum is rejected                      $NAK,51,CHECKSUM*4D
+PASS  AC2 model overload (1.5 A > 1.2 A) trips                     FAULT
+PASS  fast trip at > 2x limit within a few ms                      2.0 ms
+
+27 of 27 checks passed

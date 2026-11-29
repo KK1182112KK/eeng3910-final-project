@@ -1,0 +1,14 @@
+* AC1 front end: myDAQ AO0 = 1.65 V + 1.0 Vpk 60 Hz.
+* v path: 2.2k into PA4 (ADC). i path: 10k + 100nF low-pass into PB0 (phase lag)
+.include models.inc
+VAO ao 0 SIN(1.65 1.0 60)
+RV ao pa4 2.2k
+CV pa4 0 5p
+RI ao pb0 10k
+CI pb0 0 100n
+.tran 10u 200m
+.control
+run
+wrdata ac1_front.dat v(ao) v(pa4) v(pb0)
+.endc
+.end

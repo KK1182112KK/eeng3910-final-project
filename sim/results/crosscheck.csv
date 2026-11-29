@@ -1,0 +1,11 @@
+quantity,hand calculation,SPICE,firmware (SIL),hardware (fill in)
+DC1 current (mA),2.888,2.888,2.89,
+DC1 LED voltage (V),1.856,1.856,1.855,
+DC2 current (mA),2.2,2.2,2.2,
+DC2 load voltage (V),2.2,2.2,2.2,
+Shorted load current (mA),6.599,6.599,,
+"AC1 Vrms (V, scaled)",120,,120,
+"AC1 Irms (A, scaled)",0.9357,,0.9357,
+AC1 real power (W),105.1,,105.3,
+AC1 power factor,0.9357,0.9357,0.9374,
+AC1 current lag (deg),20.66,20.66,,

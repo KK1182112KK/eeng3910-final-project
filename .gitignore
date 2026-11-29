@@ -1,0 +1,20 @@
+# Build output (STM32CubeIDE)
+Debug/
+Release/
+
+# Local workspace
+.metadata/
+.settings/
+
+# Run logs written by the dashboard and the bring-up tool
+dashboard/logs/
+tools/logs/
+
+# Python
+*.pyc
+__pycache__/
+
+# SIL builds (see sim/README.md and prototype/sil/README.md)
+sim/sil/libsil.so
+sim/sil/sil.dll
+prototype/sil/proto_sil
