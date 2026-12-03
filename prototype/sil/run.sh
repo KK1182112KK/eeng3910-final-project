@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p results
-gcc -std=gnu99 -O2 -Istubs proto_sil.c -lm -o proto_sil
+./build.sh 2>/dev/null
 ./proto_sil 300 > results/raw.txt
 grep -v '^TRIP' results/raw.txt > results/checks.txt
 { echo "run,trip_ms,dc1_fault,dc2_dropped,alarm"; grep '^TRIP' results/raw.txt | awk '{print $2","$3","$4","$5","$6}'; } > results/trip_ms.csv

@@ -1,7 +1,8 @@
 /*
  * proto_sil.c - software-in-the-loop test bench for the presented prototype.
  *
- * Compiles the prototype's Core/Src/main.c UNCHANGED on a PC, together with:
+ * Compiles the prototype firmware (application .c files in Core/Src)
+ * UNCHANGED on a PC, together with:
  *   - stand-ins for the HAL calls it uses (stubs/main.h),
  *   - a time base: TIM3 period interrupt every 20 ms, ADC conversions in
  *     discontinuous mode, UART transmit/receive by interrupt at 115200 baud,
@@ -13,8 +14,8 @@
  * Model values that are assumptions (supply, load resistance, sensor noise)
  * are listed in README.md. Nothing here replaces a bench measurement.
  *
- * Build:  gcc -std=gnu99 -O2 -Istubs proto_sil.c -lm -o proto_sil
- * Run:    ./proto_sil            (all scenarios, prints PASS/FAIL lines)
+ * Build and run: ./run.sh       (results in results/)
+ * Compare two firmware versions output by output: ./equiv.sh
  */
 #define _GNU_SOURCE
 #include <math.h>
@@ -67,9 +68,22 @@ GPIO_TypeDef sil_gpioa = {0}, sil_gpiob = {1}, sil_gpioc = {2};
 static uint16_t gpio_out[3];
 static int reset_button_pressed;  /* PB7 active low */
 
+/* Trace mode (SIL_TRACE=1): every output change and every UART transmission
+ * is printed with its time, and every pin write goes into a running hash.
+ * equiv.sh compares these traces between two firmware builds. */
+static int sil_trace;
+static uint64_t trace_hash = 1469598103934665603ull;
+static void trace_mix(uint64_t v) { trace_hash = (trace_hash ^ v) * 1099511628211ull; }
+
 void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, GPIO_PinState s)
 {
+    uint16_t before = gpio_out[port->id];
     if (s) gpio_out[port->id] |= pin; else gpio_out[port->id] &= (uint16_t)~pin;
+    if (sil_trace) {
+        trace_mix(t_us); trace_mix(((uint64_t)port->id << 32) | ((uint64_t)pin << 1) | (s ? 1u : 0u));
+        if (gpio_out[port->id] != before)
+            printf("T %llu GPIO%c %04x\n", (unsigned long long)t_us, 'A' + port->id, gpio_out[port->id]);
+    }
 }
 GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef *port, uint16_t pin)
 {
@@ -146,6 +160,11 @@ static uint64_t last_reply_us;
 HAL_StatusTypeDef HAL_UART_Transmit_IT(UART_HandleTypeDef *h, const uint8_t *d, uint16_t n)
 {
     int u = (h == &huart3);
+    if (sil_trace) {
+        printf("T %llu TX%d %s ", (unsigned long long)t_us, u ? 3 : 2, tx_busy[u] ? "BUSY" : "OK");
+        for (uint16_t k = 0; k < n; k++) putchar(d[k] == '\n' ? '|' : d[k] == '\r' ? '~' : d[k]);
+        putchar('\n');
+    }
     if (tx_busy[u]) return HAL_BUSY;
     tx_busy[u] = 1;
     tx_done_us[u] = t_us + (uint64_t)n * UART_BYTE_US;
@@ -202,12 +221,8 @@ static int esp_alive = 1;
 static uint64_t next_ping_us;
 int sil_tick(void);
 
-/* The prototype's main loop is `while (1)`. Each pass also advances the clock. */
-#define main fw_main
-#define while(c) while ((c) && sil_tick())
-#include "../Multi_Channel_Smart_Energy_Monitor/Core/Src/main.c"
-#undef while
-#undef main
+/* The firmware is compiled separately (see run.sh); main.c gets sil_hooks.h. */
+#include "fw_access.h"
 
 int sil_tick(void)
 {
@@ -290,8 +305,8 @@ static double s1_done_ms;
 static void s1_hook(void)
 {
     if (at(2000)) esp_send("SET,DC1,ON");
-    if (out_on(0) && !calibrationValid) s1_on_during_cal = 1;
-    if (!s1_done && calibrationState == CAL_COMPLETE) { s1_done = 1; s1_done_ms = ms(); }
+    if (out_on(0) && !FW_CAL_VALID) s1_on_during_cal = 1;
+    if (!s1_done && FW_CAL_COMPLETE) { s1_done = 1; s1_done_ms = ms(); }
 }
 static void s1(void)
 {
@@ -300,8 +315,8 @@ static void s1(void)
     report(s1_done && s1_done_ms > 8900 && s1_done_ms < 9200, "calibration completes after 250 + 200 frames",
            "done at %.0f ms", s1_done_ms);
     report(!s1_on_during_cal, "no output turns ON before calibration", "SET,DC1,ON at 2 s refused");
-    report(fabsf(dc1Offset - 1.5f) < 0.002f && fabsf(dc2Offset - 1.5f) < 0.002f, "zero-current offset found",
-           "DC1 %.4f V, DC2 %.4f V (model 1.5000 V)", dc1Offset, dc2Offset);
+    report(fabsf(FW_DC_OFFSET(0) - 1.5f) < 0.002f && fabsf(FW_DC_OFFSET(1) - 1.5f) < 0.002f, "zero-current offset found",
+           "DC1 %.4f V, DC2 %.4f V (model 1.5000 V)", FW_DC_OFFSET(0), FW_DC_OFFSET(1));
 }
 
 /* --- S2: ON needs the ESP32 heartbeat -------------------------------- */
@@ -323,7 +338,7 @@ static int s3_n;
 static void s3_hook(void)
 {
     if (at(CAL_DONE_MS)) esp_send("SET,DC1,ON");
-    if (ms() > CAL_DONE_MS + 1000 && t_us % 20000 == 0) { s3_sum_i += dc1Current; s3_sum_v += dc1Voltage; s3_n++; }
+    if (ms() > CAL_DONE_MS + 1000 && t_us % 20000 == 0) { s3_sum_i += FW_DC_CURRENT(0); s3_sum_v += FW_DC1_VOLTAGE; s3_n++; }
 }
 static void s3(void)
 {
@@ -345,8 +360,8 @@ static void s4(void)
 {
     reset_world(12000, s4_hook);
     fw_main();
-    note(fabsf(dc1Current) > 0.03f, "5 mV zero drift after calibration reads as current, loads OFF",
-           "DC1 reads %.3f A, DC2 %.3f A, both loads OFF", dc1Current, dc2Current);
+    note(fabsf(FW_DC_CURRENT(0)) > 0.03f, "5 mV zero drift after calibration reads as current, loads OFF",
+           "DC1 reads %.3f A, DC2 %.3f A, both loads OFF", FW_DC_CURRENT(0), FW_DC_CURRENT(1));
 }
 
 /* --- S5: overcurrent trip timing over random short instants ---------- */
@@ -366,7 +381,7 @@ static void s5(int run)
     s5_short_ms = CAL_DONE_MS + 1500 + (rand() % 20000) / 1000.0;   /* random phase in a 20 ms frame */
     reset_world(14000, s5_hook);
     fw_main();
-    printf("TRIP %d %.2f %d %d %d\n", run, s5_trip_ms, dc1Fault, s5_dc2_dropped, alarm_on());
+    printf("TRIP %d %.2f %d %d %d\n", run, s5_trip_ms, FW_DC1_FAULT, s5_dc2_dropped, alarm_on());
 }
 
 /* --- S6: latch, ALL OFF, reset button -------------------------------- */
@@ -378,16 +393,16 @@ static void s6_hook(void)
     if (at(c + 500)) plant[0].r_load = 4.0;
     if (at(c + 1500)) plant[0].r_load = 25.0;
     if (at(c + 1600)) esp_send("SET,DC1,ON");
-    if (at(c + 1700)) s6_on_refused = !out_on(0) && dc1Fault;
+    if (at(c + 1700)) s6_on_refused = !out_on(0) && FW_DC1_FAULT;
     if (at(c + 1800)) esp_send("ALL,OFF");
-    if (at(c + 1900)) s6_alloff_kept = dc1Fault;
+    if (at(c + 1900)) s6_alloff_kept = FW_DC1_FAULT;
     if (at(c + 2000)) reset_button_pressed = 1;          /* held 0.5 s: too short */
     if (at(c + 2500)) reset_button_pressed = 0;
-    if (at(c + 2600)) s6_short_reset_kept = dc1Fault;
+    if (at(c + 2600)) s6_short_reset_kept = FW_DC1_FAULT;
     if (at(c + 3000)) reset_button_pressed = 1;          /* held 1.2 s */
     if (at(c + 4200)) reset_button_pressed = 0;
     if (at(c + 4400)) esp_send("SET,DC1,ON");
-    if (at(c + 4600)) s6_back_on = out_on(0) && !dc1Fault;
+    if (at(c + 4600)) s6_back_on = out_on(0) && !FW_DC1_FAULT;
 }
 static void s6(void)
 {
@@ -428,7 +443,7 @@ static void s8_hook(void)
     if (at(c + 600)) plant[1].disconnected = 0;     /* and is reconnected 0.1 s later */
     if (at(c + 1000)) reset_button_pressed = 1;
     if (at(c + 2500)) reset_button_pressed = 0;
-    if (at(c + 2600)) s8_cleared_by_button = !sensorFault;
+    if (at(c + 2600)) s8_cleared_by_button = !FW_SENSOR_FAULT;
     if (at(c + 2700)) esp_send("SET,DC1,ON");
     if (at(c + 2900)) s8_on_after = out_on(0);
 }
@@ -436,7 +451,7 @@ static void s8(void)
 {
     reset_world(14000, s8_hook);
     fw_main();
-    note(sensorFault, "0.1 s sensor dropout on DC2 switches every load OFF", "sensorFault=%u", sensorFault);
+    note(FW_SENSOR_FAULT, "0.1 s sensor dropout on DC2 switches every load OFF", "sensorFault=%u", FW_SENSOR_FAULT);
     note(!s8_cleared_by_button && !s8_on_after, "sensor fault survives the reset button (power cycle needed)",
            "cleared=%d, DC1 ON afterwards=%d", s8_cleared_by_button, s8_on_after);
 }
@@ -448,15 +463,15 @@ static void s9_hook(void)
     double c = CAL_DONE_MS;
     if (at(c)) esp_send("SET,AC1,ON");
     if (at(c + 1000)) { esp_send("LIMIT,AC1,0.50"); s9_limit_ms = ms(); }
-    if (s9_limit_ms > 0 && s9_trip_ms == 0 && ac1Fault) s9_trip_ms = ms() - s9_limit_ms;
+    if (s9_limit_ms > 0 && s9_trip_ms == 0 && FW_AC1_FAULT) s9_trip_ms = ms() - s9_limit_ms;
 }
 static void s9(void)
 {
     reset_world(12000, s9_hook);
     fw_main();
-    report(ac1Fault && s9_trip_ms < 300, "AC1 model trips after LIMIT,AC1,0.50", "%.0f ms after the command", s9_trip_ms);
-    report(missedSampleCount == 0 && adcTimeoutCount == 0, "no missed 20 ms frames or ADC timeouts",
-           "missed=%lu timeouts=%lu", (unsigned long)missedSampleCount, (unsigned long)adcTimeoutCount);
+    report(FW_AC1_FAULT && s9_trip_ms < 300, "AC1 model trips after LIMIT,AC1,0.50", "%.0f ms after the command", s9_trip_ms);
+    report(FW_MISSED == 0 && FW_ADC_TIMEOUTS == 0, "no missed 20 ms frames or ADC timeouts",
+           "missed=%lu timeouts=%lu", (unsigned long)FW_MISSED, (unsigned long)FW_ADC_TIMEOUTS);
 }
 
 /* ------------------------------------------------------------------ */
@@ -464,7 +479,12 @@ static void run_child(void (*fn)(void))
 {
     fflush(stdout);
     pid_t pid = fork();
-    if (pid == 0) { fn(); fflush(stdout); _exit(0); }
+    if (pid == 0) {
+        fn();
+        if (sil_trace) printf("H %016llx\n", (unsigned long long)trace_hash);
+        fflush(stdout);
+        _exit(0);
+    }
     int st;
     waitpid(pid, &st, 0);
 }
@@ -474,6 +494,7 @@ static void s5_one(void) { s5(trip_run); }
 int main(int argc, char **argv)
 {
     int trips = argc > 1 ? atoi(argv[1]) : 100;
+    sil_trace = getenv("SIL_TRACE") != NULL;
     run_child(s1);
     run_child(s2);
     run_child(s3);
