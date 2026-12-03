@@ -42,5 +42,6 @@ void ESP32_CheckTimeout(void);
 /* Called from the HAL interrupt callbacks in main.c */
 void ESP32_OnByteReceived(void);
 void ESP32_OnTxComplete(void);
+void ESP32_OnUartError(void);
 
 #endif /* ESP32_LINK_H */

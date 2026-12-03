@@ -193,6 +193,18 @@ HAL_StatusTypeDef HAL_UART_Receive_IT(UART_HandleTypeDef *h, uint8_t *d, uint16_
     rx_armed = 1;
     return HAL_OK;
 }
+/* The HAL's own HAL_UART_ErrorCallback is a weak no-op; the original
+ * firmware does not override it. */
+__attribute__((weak)) void HAL_UART_ErrorCallback(UART_HandleTypeDef *h) { (void)h; }
+
+/* A UART receive error: the HAL ends the receive interrupt, then calls the
+ * error callback (stm32l4xx_hal_uart.c, UART_EndRxTransfer). */
+static void uart3_rx_error(void)
+{
+    rx_armed = 0;
+    HAL_UART_ErrorCallback(&huart3);
+}
+
 static void esp_send(const char *line)
 {
     for (const char *c = line; *c && rx_tail < sizeof rx_q; c++) rx_q[rx_tail++] = *c;
@@ -434,13 +446,13 @@ static void s7(void)
 }
 
 /* --- S8: sensor fault lock-out --------------------------------------- */
-static int s8_cleared_by_button, s8_on_after;
+static int s8_tripped, s8_cleared_by_button, s8_on_after;
 static void s8_hook(void)
 {
     double c = CAL_DONE_MS;
     if (at(c)) esp_send("SET,DC1,ON");
     if (at(c + 500)) plant[1].disconnected = 1;     /* DC2 sensor wire comes loose */
-    if (at(c + 600)) plant[1].disconnected = 0;     /* and is reconnected 0.1 s later */
+    if (at(c + 600)) { plant[1].disconnected = 0; s8_tripped = FW_SENSOR_FAULT && !out_on(0); }  /* reconnected 0.1 s later */
     if (at(c + 1000)) reset_button_pressed = 1;
     if (at(c + 2500)) reset_button_pressed = 0;
     if (at(c + 2600)) s8_cleared_by_button = !FW_SENSOR_FAULT;
@@ -451,27 +463,48 @@ static void s8(void)
 {
     reset_world(14000, s8_hook);
     fw_main();
-    note(FW_SENSOR_FAULT, "0.1 s sensor dropout on DC2 switches every load OFF", "sensorFault=%u", FW_SENSOR_FAULT);
-    note(!s8_cleared_by_button && !s8_on_after, "sensor fault survives the reset button (power cycle needed)",
+    report(s8_tripped, "0.1 s sensor dropout on DC2 switches every load OFF", "sensorFault=1, DC1 OFF");
+    report(s8_cleared_by_button && s8_on_after, "reset button clears the sensor fault once the signal is back",
            "cleared=%d, DC1 ON afterwards=%d", s8_cleared_by_button, s8_on_after);
 }
 
 /* --- S9: simulated AC1 trip by lowering its limit -------------------- */
 static double s9_limit_ms, s9_trip_ms;
+static char s9_reply[128];
 static void s9_hook(void)
 {
     double c = CAL_DONE_MS;
     if (at(c)) esp_send("SET,AC1,ON");
     if (at(c + 1000)) { esp_send("LIMIT,AC1,0.50"); s9_limit_ms = ms(); }
+    if (at(c + 1050)) snprintf(s9_reply, sizeof s9_reply, "%s", last_reply);
     if (s9_limit_ms > 0 && s9_trip_ms == 0 && FW_AC1_FAULT) s9_trip_ms = ms() - s9_limit_ms;
 }
 static void s9(void)
 {
     reset_world(12000, s9_hook);
     fw_main();
+    report(strcmp(s9_reply, "ACK,LIMIT,AC1,0.50") == 0, "LIMIT command is acknowledged", "reply %s", s9_reply);
     report(FW_AC1_FAULT && s9_trip_ms < 300, "AC1 model trips after LIMIT,AC1,0.50", "%.0f ms after the command", s9_trip_ms);
     report(FW_MISSED == 0 && FW_ADC_TIMEOUTS == 0, "no missed 20 ms frames or ADC timeouts",
            "missed=%lu timeouts=%lu", (unsigned long)FW_MISSED, (unsigned long)FW_ADC_TIMEOUTS);
+}
+
+/* --- S10: recovery from a UART receive error ------------------------ */
+static int s10_on_after;
+static double s10_err_ms;
+static void s10_hook(void)
+{
+    double c = CAL_DONE_MS;
+    if (at(c)) esp_send("SET,DC1,ON");
+    if (at(c + 1000)) { uart3_rx_error(); s10_err_ms = ms(); }   /* e.g. an overrun */
+    if (at(c + 8000)) s10_on_after = out_on(0);
+}
+static void s10(void)
+{
+    reset_world(19000, s10_hook);
+    fw_main();
+    report(s10_on_after, "one UART receive error does not cut the ESP32 link",
+           "DC1 %s 7 s after the error", s10_on_after ? "still ON" : "switched OFF (no more PINGs received)");
 }
 
 /* ------------------------------------------------------------------ */
@@ -503,6 +536,7 @@ int main(int argc, char **argv)
     run_child(s7);
     run_child(s8);
     run_child(s9);
+    run_child(s10);
     for (trip_run = 0; trip_run < trips; trip_run++) run_child(s5_one);
     return 0;
 }

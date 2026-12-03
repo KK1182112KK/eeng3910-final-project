@@ -243,38 +243,35 @@ static void HandleSet(const char *channel, const char *value)
     }
 }
 
-/* Returns 1 if a reply was queued, 0 if the caller still has to answer.
- * NOTE: this is the presented firmware's behaviour. A valid LIMIT is applied
- * but no ACK is queued, so the caller ends up sending ERR,INVALID_COMMAND. */
-static uint8_t HandleLimit(const char *channel, const char *value)
+/* LIMIT,<ch>,<amps>: accepted range MIN_CURRENT_LIMIT..MAX_CURRENT_LIMIT.
+ * Fixed in v1.1: the presented firmware applied the limit but then replied
+ * ERR,INVALID_COMMAND (the branch had no return), after a DEBUG line. */
+static void HandleLimit(const char *channel, const char *value)
 {
     char *end;
     float limit = strtof(value, &end);
 
-    char debugMsg[128];
-    snprintf(debugMsg, sizeof(debugMsg),
-             "DEBUG,CHANNEL=[%s],VALUE=[%s],LIMIT=%.4f", channel, value, limit);
-    QueueResponse(debugMsg);
-
     if (end == value)
     {
         Reject("ERR,CONVERSION_FAILED");
-        return 1;
+        return;
     }
 
     if (*end != '\0')
     {
         Reject("ERR,TRAILING_CHARACTERS");
-        return 1;
+        return;
     }
 
     if (!Remote_SetLimit(channel, limit))
     {
         Reject("ERR,LIMIT_REJECTED");
-        return 1;
+        return;
     }
 
-    return 0;
+    char ack[64];
+    snprintf(ack, sizeof(ack), "ACK,LIMIT,%s,%.2f", channel, limit);
+    Accept(ack);
 }
 
 void ESP32_ProcessCommand(void)
@@ -325,11 +322,8 @@ void ESP32_ProcessCommand(void)
 
     if (strcmp(command, "LIMIT") == 0 && channel != NULL && value != NULL)
     {
-        if (HandleLimit(channel, value))
-        {
-            return;
-        }
-        /* falls through to ERR,INVALID_COMMAND (see HandleLimit) */
+        HandleLimit(channel, value);
+        return;
     }
 
     if (strcmp(command, "RESET") == 0)
@@ -357,6 +351,21 @@ void ESP32_CheckTimeout(void)
 }
 
 /* ---- interrupt side ---------------------------------------------------- */
+
+/* A UART error (overrun, noise, framing) makes the HAL stop the receive
+ * interrupt. Fixed in v1.1: the presented firmware had no error callback, so
+ * one error stopped reception for good; PINGs were no longer seen and every
+ * load went OFF after ESP32_TIMEOUT_MS. Now the damaged line is dropped and
+ * reception restarts. */
+void ESP32_OnUartError(void)
+{
+    esp32RxErrorCount++;
+
+    esp32RxIndex = 0;
+    esp32RxOverflow = 1;     /* ignore the rest of the damaged line */
+
+    StartReceive();
+}
 
 void ESP32_OnTxComplete(void)
 {

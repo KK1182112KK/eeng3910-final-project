@@ -1,6 +1,6 @@
 # Software-in-the-loop test of the presented prototype
 
-`proto_sil.c` compiles the prototype's `Core/Src/main.c` **unchanged** on a PC and runs it against models of everything around it, so the parts that could not be checked on the bench can be checked here.
+`proto_sil.c` compiles the prototype firmware (the application `.c` files in `Core/Src`) **unchanged** on a PC and runs it against models of everything around it, so the parts that could not be checked on the bench can be checked here.
 
 | What | How it is modelled |
 |---|---|
@@ -20,6 +20,15 @@
 ./run.sh        # Linux, macOS or WSL with gcc
 ```
 
+```
+./equiv.sh      # compare this firmware with commit 3d7f32d, output by output
+./equiv.sh HEAD~1
+```
+
+`build.sh` compiles each firmware file on its own and links it with the bench; `main.c` gets `sil_hooks.h` so its endless loop also advances the simulated clock. `fw_access.h` lists the firmware values the checks read, for both the module version and the original single-file `main.c`.
+
 Results: `results/checks.txt` (one line per check) and `results/trip_ms.csv` (300 overload runs at random instants within the 20 ms frame).
 
 PASS/FAIL lines check the behaviour the design describes. NOTE lines record behaviour worth knowing that is not a pass/fail requirement.
+
+On the original v1.0 firmware three checks fail (LIMIT acknowledged, UART error recovery, sensor fault cleared by the button); these are the bugs fixed in v1.1.

@@ -5,8 +5,9 @@
  * A channel trips when its current is over its limit for
  * OVERCURRENT_SAMPLE_COUNT frames in a row (100 ms at 50 Hz). The trip is
  * latched: the load stays OFF until the reset button is held for
- * FAULT_RESET_HOLD_MS while the system is healthy. Faults cannot be cleared
- * over Wi-Fi.
+ * FAULT_RESET_HOLD_MS while the system is healthy. The same button clears a
+ * sensor fault once the current-sensor signal is plausible again. Faults
+ * cannot be cleared over Wi-Fi.
  */
 #ifndef PROTECTION_H
 #define PROTECTION_H

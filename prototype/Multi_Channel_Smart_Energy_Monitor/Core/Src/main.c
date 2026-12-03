@@ -313,6 +313,14 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         ESP32_OnByteReceived();
     }
 }
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART3)
+    {
+        ESP32_OnUartError();
+    }
+}
 /* USER CODE END 4 */
 
 /**

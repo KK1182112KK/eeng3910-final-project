@@ -114,9 +114,16 @@ void Protection_ResetButton(void)
     if ((resetButtonStage == 1) &&
         (HAL_GetTick() - resetButtonTick >= FAULT_RESET_HOLD_MS))
     {
-        /* Over-current latches clear only if the system itself is healthy. */
-        if (System_IsHealthy())
+        /* Faults clear only if the system itself is healthy again.
+         * measurementValid == 1 means the latest frame passed the sensor
+         * plausibility check, so a sensor fault can be cleared too.
+         * (Fixed in v1.1: the presented firmware never cleared sensorFault,
+         * so a short sensor dropout needed a power cycle.) */
+        if (calibrationValid && measurementValid &&
+            !adcFault && !calibrationFault)
         {
+            sensorFault = 0;
+
             for (LoadId id = LOAD_DC1; id < LOAD_COUNT; id++)
             {
                 loads[id].fault = 0;
