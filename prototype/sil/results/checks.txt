@@ -1,0 +1,17 @@
+PASS  calibration completes after 250 + 200 frames                   done at 9000 ms
+PASS  no output turns ON before calibration                          SET,DC1,ON at 2 s refused
+PASS  zero-current offset found                                      DC1 1.5001 V, DC2 1.5000 V (model 1.5000 V)
+PASS  ON refused when no PING has arrived                            reply ERR,LOAD_REJECTED
+PASS  DC1 current reading, 0.2 A load (mean of 3 s)                  0.1980 A vs 0.1996 A true (-0.8 %)
+PASS  DC1 load voltage reading                                       4.993 V vs 4.990 V true
+NOTE  5 mV zero drift after calibration reads as current, loads OFF  DC1 reads 0.050 A, DC2 -0.029 A, both loads OFF
+PASS  SET ON refused while DC1 fault is latched                      output stays OFF
+PASS  ALL OFF does not clear the latch                               dc1Fault still 1
+PASS  reset button held 0.5 s does not clear                         needs 1 s
+PASS  reset held 1.2 s, then SET ON: DC1 runs again                  
+PASS  loads switch OFF when PINGs stop                               OFF 5000 ms after the last PING (timeout 5000 ms)
+NOTE  0.1 s sensor dropout on DC2 switches every load OFF            sensorFault=1
+NOTE  sensor fault survives the reset button (power cycle needed)    cleared=0, DC1 ON afterwards=0
+PASS  AC1 model trips after LIMIT,AC1,0.50                           100 ms after the command
+PASS  no missed 20 ms frames or ADC timeouts                         missed=0 timeouts=0
+DC1 trip at 1.25 A (limit 0.80 A), 300 random short instants: min 180.3 / mean 190.5 / max 200.2 ms; latched 300/300; DC2 dropped 0

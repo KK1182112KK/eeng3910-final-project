@@ -1,0 +1,25 @@
+# Software-in-the-loop test of the presented prototype
+
+`proto_sil.c` compiles the prototype's `Core/Src/main.c` **unchanged** on a PC and runs it against models of everything around it, so the parts that could not be checked on the bench can be checked here.
+
+| What | How it is modelled |
+|---|---|
+| HAL calls | Stand-ins in `stubs/main.h` and `proto_sil.c` (same pin names as the CubeMX `main.h`) |
+| Timing | TIM3 interrupt every 20 ms; one ADC rank per `HAL_ADC_Start_IT` (discontinuous mode, 6 ranks); UART at 115200 baud by interrupt; main loop pass every 50 µs |
+| DC channels | Supply → load → MOSFET to ground. 47 kΩ / 10 kΩ dividers on both load nodes. ACS712-20A (2.5 V + 100 mV/A) behind a 10 kΩ / 15 kΩ divider. 12-bit ADC, 3.3 V reference |
+| ESP32-S3 | Sends `PING` every second, as `esp32/Smart_Energy_Monitor_ESP32.ino` does, plus scripted commands (`SET`, `LIMIT`, `ALL,OFF`) over USART3 |
+| Reset button | PB7 pulled low for a set time |
+
+**Assumed values** (not in the prototype files): 5.0 V load supply, 25 Ω load (0.20 A), 4 Ω for the overload (1.25 A), 0.05 Ω MOSFET on-resistance, 2 mV rms sensor noise. The AC channels need no model: in the firmware they are fixed values.
+
+**Not covered:** the real ADC sampling behaviour, interrupt priorities and latency on the chip, the ESP32-S3 web server and Wi-Fi, and sensor gain error and temperature drift beyond the cases scripted here.
+
+## Run
+
+```
+./run.sh        # Linux, macOS or WSL with gcc
+```
+
+Results: `results/checks.txt` (one line per check) and `results/trip_ms.csv` (300 overload runs at random instants within the 20 ms frame).
+
+PASS/FAIL lines check the behaviour the design describes. NOTE lines record behaviour worth knowing that is not a pass/fail requirement.
