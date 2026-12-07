@@ -1,6 +1,6 @@
-# Presented prototype: STM32 + ESP32-S3 (Alfred Kamara)
+# Prototype: STM32 + ESP32-S3
 
-This is the STM32CubeIDE project for the prototype shown in the in-class presentation on 2026-11-30.
+This is the STM32CubeIDE project for the prototype demonstrated in class on 2026-11-30. Hardware and the v1.0 firmware and sketch: Alfred Kamara. SIL bench, v1.1 restructuring and bug fixes: Kenshin Kotari.
 
 - Board: STM32 NUCLEO-L476RG, 80 MHz, TIM3 at 50 Hz (one 6-channel ADC frame every 20 ms).
 - DC1 and DC2: ACS712-20A current sensors behind a 10 kΩ / 15 kΩ divider (PA4, PC0), and 47 kΩ / 10 kΩ voltage dividers (PA0, PA1, PB0, PC1). MOSFET load switches on PB3 and PB4.
@@ -21,7 +21,7 @@ STM32CubeIDE: File > Import > General > Existing Projects into Workspace, select
 
 | Version | What | Where |
 |---|---|---|
-| v1.0 | Firmware as received from Alfred on 2026-12-02: everything in one 2,076-line `main.c` | commit `3d7f32d` |
+| v1.0 | Firmware by Alfred Kamara as of 2026-12-02: everything in one 2,076-line `main.c` | commit `3d7f32d` |
 | v1.1 | Same firmware split into modules (behaviour proven identical, see below), then three bug fixes | this folder |
 
 v1.1 has only been run on the SIL bench. It has **not** been flashed to the prototype hardware yet.
@@ -47,7 +47,7 @@ New `.c` files in `Core/Src` are picked up by the CubeIDE build automatically. I
 
 ### How v1.0 and v1.1 were compared
 
-`sil/equiv.sh` builds the bench twice, once with the original `main.c` from commit `3d7f32d` and once with the module version, and runs every scenario (308 runs) with a trace of every output-pin change, every UART byte sent and a hash of every pin write. Before the bug fixes the two traces were identical. Run `./equiv.sh <commit>` to repeat the check against any commit.
+`sil/equiv.sh` builds the bench twice, once with the original `main.c` from commit `3d7f32d` and once with the module version, and runs every scenario (308 runs) with a trace of every output-pin change, every UART byte sent and a hash of every pin write. At commit `8c7c7e1` (modules, before the bug fixes) the two traces are identical. To repeat it: `git checkout 8c7c7e1`, then `prototype/sil/equiv.sh 3d7f32d`. On later commits the traces differ on purpose, because of the fixes below.
 
 ## Bugs fixed in v1.1
 

@@ -1,6 +1,6 @@
 /* What the bench reads from the firmware. Two variants so the same scenarios
  * run on the modular firmware and on the original single-file main.c
- * (commit 3d7f32d), which is how equiv.sh proves they behave alike. */
+ * (commit 3d7f32d, v1.0), which is how equiv.sh proves they behave alike. */
 #ifndef FW_ACCESS_H
 #define FW_ACCESS_H
 #include <stdint.h>

@@ -4,7 +4,7 @@
 # change, each UART transmission (byte for byte, with its time) and a hash of
 # every pin write. Identical traces = identical observable behaviour in
 # these scenarios.
-#   ./equiv.sh [GIT_REF]     default: 3d7f32d (original main.c)
+#   ./equiv.sh [GIT_REF]     default: 3d7f32d = v1.0, the original main.c
 set -e
 cd "$(dirname "$0")"
 REF=${1:-3d7f32d}
